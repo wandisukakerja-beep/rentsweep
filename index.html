@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RentSweep — Solana Rent Audit Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <svg class="brand-mark" width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+          <rect x="2.5" y="3.5" width="17" height="15" rx="3" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="2.5" y1="8.5" x2="19.5" y2="8.5" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="8.5" y1="8.5" x2="8.5" y2="18.5" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="15.5" cy="13.5" r="1.5" fill="#14F195"/>
+        </svg>
+        <span class="brand-name">rentsweep</span>
+      </a>
+
+      <div class="topbar-meta">
+        <div class="rpc-status" id="rpcStatus">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Ready</span>
+        </div>
+        <select id="networkSelect" class="select-control" aria-label="Solana network">
+          <option value="mainnet">Mainnet Beta</option>
+          <option value="devnet">Devnet</option>
+        </select>
+        <button type="button" class="btn-nav" id="navSampleBtn">Try 42-Account Audit</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero-stage" id="top">
+    <div class="hero-backdrop" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <h1>Audit Locked SOL Rent<br>Across Any Wallet</h1>
+      <p class="hero-lead">Read-only Solana ledger that maps every empty SPL token account, chains deterministic voucher references with zero-overlap QA, and exports safe local close commands.</p>
+
+      <div class="query-dock">
+        <form id="auditForm" class="search-row" novalidate>
+          <div class="input-wrap">
+            <label for="walletInput" class="sr-only">Solana wallet address</label>
+            <input
+              id="walletInput"
+              type="text"
+              class="wallet-input"
+              placeholder="Paste a Solana public key (base58)"
+              autocomplete="off"
+              spellcheck="false"
+            >
+          </div>
+          <button type="submit" class="btn-primary" id="auditBtn">Run audit</button>
+          <button type="button" class="btn-secondary" id="sampleBtn">Load sample</button>
+        </form>
+
+        <div class="preset-row">
+          <span class="preset-label">Quick checks</span>
+          <button type="button" class="preset-link" data-addr="9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" data-net="mainnet">Binance Hot 2</button>
+          <button type="button" class="preset-link" data-addr="HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH" data-net="mainnet">Active Mainnet Trader</button>
+          <button type="button" class="preset-link" data-addr="DemoAuditSnapshot" data-net="mainnet">Offline Audit Snapshot (42 accounts)</button>
+          <button type="button" class="preset-link preset-muted" id="toggleRpcBtn">Custom RPC</button>
+        </div>
+
+        <div id="customRpcRow" class="custom-rpc-row" hidden>
+          <label for="customRpcInput" class="sr-only">Custom Solana RPC endpoint URL</label>
+          <input
+            id="customRpcInput"
+            type="url"
+            class="rpc-input mono"
+            placeholder="Optional custom HTTPS RPC (e.g. Helius / QuickNode endpoint)"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button type="button" class="btn-secondary btn-sm" id="clearRpcBtn">Reset</button>
+        </div>
+
+        <div id="errorBanner" class="notice notice-error" hidden role="alert"></div>
+        <div id="infoBanner" class="notice notice-info" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <section id="resultsSection" class="results" hidden>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Wallet SOL balance</div>
+          <div class="stat-value mono" id="statBalance">0.0000 SOL</div>
+          <div class="stat-meta" id="statNetworkMeta">Mainnet Beta</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Open token accounts</div>
+          <div class="stat-value mono" id="statTotalAccounts">0</div>
+          <div class="stat-meta" id="statProgramSplit">0 SPL · 0 Token-2022</div>
+        </div>
+        <div class="stat-card stat-highlight">
+          <div class="stat-label">Reclaimable rent</div>
+          <div class="stat-value mono" id="statReclaimable">0.0000 SOL</div>
+          <div class="stat-meta" id="statEmptyCount">0 empty accounts ready to close</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total locked rent</div>
+          <div class="stat-value mono" id="statTotalLocked">0.0000 SOL</div>
+          <div class="stat-meta" id="statSlotMeta">Read-only RPC audit</div>
+        </div>
+      </div>
+
+      <div class="moment-panel">
+        <div class="moment-head">
+          <div>
+            <h2>Rent allocation breakdown</h2>
+            <p class="moment-sub">Share of locked rent lamports across empty, dust, and active token accounts.</p>
+          </div>
+          <div class="moment-legend">
+            <span class="leg-item"><span class="leg-swatch sw-empty"></span>Reclaimable empty</span>
+            <span class="leg-item"><span class="leg-swatch sw-frozen"></span>Frozen / restricted</span>
+            <span class="leg-item"><span class="leg-swatch sw-dust"></span>Dust (&lt; 0.01)</span>
+            <span class="leg-item"><span class="leg-swatch sw-active"></span>Active holdings</span>
+          </div>
+        </div>
+
+        <div class="alloc-bar" role="img" aria-label="Proportional breakdown of locked SOL rent">
+          <div class="alloc-seg seg-empty" id="segEmpty" style="width: 0%"></div>
+          <div class="alloc-seg seg-frozen" id="segFrozen" style="width: 0%"></div>
+          <div class="alloc-seg seg-dust" id="segDust" style="width: 0%"></div>
+          <div class="alloc-seg seg-active" id="segActive" style="width: 0%"></div>
+        </div>
+
+        <div class="alloc-figures mono">
+          <span id="figEmpty">Empty: 0.0000 SOL (0%)</span>
+          <span id="figFrozen">Frozen: 0.0000 SOL (0%)</span>
+          <span id="figDust">Dust: 0.0000 SOL (0%)</span>
+          <span id="figActive">Active: 0.0000 SOL (0%)</span>
+        </div>
+      </div>
+
+      <div class="ledger-panel">
+        <div class="qa-strip" id="qaStrip" aria-live="polite">
+          <div class="qa-head">
+            <span class="qa-badge qa-pass" id="qaBadge">QA PASS</span>
+            <span class="qa-batch mono" id="qaBatchRef">Batch —</span>
+          </div>
+          <div class="qa-right">
+            <div class="qa-checks mono">
+              <span class="qa-item" id="qaOverlap">Overlap: 0 duplicates</span>
+              <span class="qa-sep" aria-hidden="true">·</span>
+              <span class="qa-item" id="qaChain">Chain: 0 breaks</span>
+              <span class="qa-sep" aria-hidden="true">·</span>
+              <span class="qa-item" id="qaVariance">Reconciliation: 0 lamport variance</span>
+            </div>
+            <button type="button" class="qa-diff-btn" id="toggleDiffBtn">Post-sweep diff</button>
+            <button type="button" class="qa-diff-btn" id="shareLinkBtn">Copy link</button>
+          </div>
+        </div>
+
+        <div class="diff-strip" id="diffStrip" hidden>
+          <div class="diff-title">Reconciliation simulation <span class="mono diff-sub" id="diffSub">Baseline vs Post-Sweep</span></div>
+          <div class="diff-metrics mono">
+            <span id="diffClosed">Closed: 0 accounts</span>
+            <span class="qa-sep" aria-hidden="true">·</span>
+            <span id="diffReclaimed" class="diff-pos">Net reclaimed: +0.0000 SOL</span>
+            <span class="qa-sep" aria-hidden="true">·</span>
+            <span id="diffRemaining">Remaining locked: 0.0000 SOL</span>
+            <span class="qa-sep" aria-hidden="true">·</span>
+            <span id="diffEfficiency">Recovery efficiency: 0%</span>
+          </div>
+        </div>
+
+        <div class="ledger-toolbar">
+          <div class="filter-tabs" role="tablist" aria-label="Account status filter">
+            <button type="button" class="tab-btn active" data-filter="all" role="tab" aria-selected="true">All (<span id="cntAll">0</span>)</button>
+            <button type="button" class="tab-btn" data-filter="empty" role="tab" aria-selected="false">Reclaimable (<span id="cntEmpty">0</span>)</button>
+            <button type="button" class="tab-btn" data-filter="frozen" role="tab" aria-selected="false">Frozen (<span id="cntFrozen">0</span>)</button>
+            <button type="button" class="tab-btn" data-filter="dust" role="tab" aria-selected="false">Dust (<span id="cntDust">0</span>)</button>
+            <button type="button" class="tab-btn" data-filter="active" role="tab" aria-selected="false">Active (<span id="cntActive">0</span>)</button>
+          </div>
+
+          <div class="toolbar-actions">
+            <input type="search" id="tableSearch" class="table-search" placeholder="Filter by ref, mint, or account" aria-label="Filter token accounts">
+            <button type="button" class="btn-secondary btn-sm" id="exportCsvBtn">Export CSV</button>
+            <button type="button" class="btn-primary btn-sm" id="cliDrawerBtn">Close commands</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="selectAllSafe" aria-label="Select all safe reclaimable accounts" checked></th>
+                <th>Voucher ref</th>
+                <th>Voucher type</th>
+                <th>Token account</th>
+                <th>Mint address</th>
+                <th>Program</th>
+                <th class="num">Token balance</th>
+                <th class="num">Locked rent</th>
+                <th class="num">After locked</th>
+                <th class="num">Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="cliPanel" class="cli-panel" hidden>
+        <div class="cli-head">
+          <div>
+            <h3>Safe execution script</h3>
+            <p class="cli-sub">Run locally with official Solana tools or batched Web3.js instructions — your private key never touches a website.</p>
+          </div>
+          <div class="cli-actions">
+            <div class="mode-tabs" role="tablist" aria-label="Execution script format">
+              <button type="button" class="mode-btn active" data-script-mode="cli" role="tab" aria-selected="true">SPL-Token CLI</button>
+              <button type="button" class="mode-btn" data-script-mode="web3" role="tab" aria-selected="false">Web3.js Batched (12/tx)</button>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" id="copyCliBtn">Copy script</button>
+            <button type="button" class="btn-secondary btn-sm" id="downloadScriptBtn">Download .sh</button>
+            <button type="button" class="btn-ghost btn-sm" id="closeCliBtn">Hide</button>
+          </div>
+        </div>
+        <div class="tx-meta-bar mono" id="txMetaBar">Selected: 0 safe · Batched: 0 tx (12/tx MTU) · Est. fee: 0.000000 SOL · Net: +0.0000 SOL</div>
+        <pre class="cli-code mono" id="cliCode"></pre>
+      </div>
+    </section>
+
+    <section id="emptyState" class="empty-state">
+      <div class="empty-grid">
+        <div class="empty-card">
+          <h2>Why Solana wallets accumulate locked SOL</h2>
+          <p>Holding any SPL token requires an Associated Token Account funded with a rent-exempt deposit (~0.00203928 SOL). When you swap out 100% of a token, most wallets leave that empty account open instead of closing it.</p>
+        </div>
+        <div class="empty-card">
+          <h2>Chained ledger references &amp; zero-overlap QA</h2>
+          <p>Every scanned account receives a sequential voucher reference (<code>RLE-0001</code>) linked strictly to the previous row, verifying zero duplicate accounts and exact lamport reconciliation before generating local <code>spl-token close</code> commands.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>RentSweep · Built for Superteam Vietnam Winter Challenge</span>
+      <span class="mono">Read-only JSON-RPC · No private keys requested</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
